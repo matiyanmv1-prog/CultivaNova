@@ -558,6 +558,75 @@
             transform: translateY(-2px);
         }
 
+        /* PRODUCT SEARCH */
+        .product-search {
+            position: relative;
+            max-width: 420px;
+            margin: 0 auto 1.5rem;
+        }
+
+        .product-search input {
+            width: 100%;
+            padding: 0.85rem 2.75rem 0.85rem 1.25rem;
+            border-radius: 50px;
+            border: 2px solid var(--glass-border);
+            background: var(--glass-bg);
+            color: var(--text-primary);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .product-search input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .product-search input::-webkit-search-cancel-button {
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .product-search input:focus {
+            outline: none;
+            border-color: var(--sage-green);
+            box-shadow: 0 0 0 3px rgba(90, 143, 111, 0.12);
+        }
+
+        .search-clear {
+            position: absolute;
+            top: 50%;
+            right: 0.5rem;
+            transform: translateY(-50%);
+            width: 2rem;
+            height: 2rem;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 1rem;
+            line-height: 1;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: color 0.3s ease;
+        }
+
+        .search-clear:hover {
+            color: var(--sage-green);
+        }
+
+        .product-search input:placeholder-shown ~ .search-clear {
+            display: none;
+        }
+
+        .no-results {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--text-secondary);
+            padding: 3rem 1rem;
+            font-size: 1.05rem;
+        }
+
         /* PRODUCTS GRID */
         .products-grid {
             display: grid;
@@ -1447,6 +1516,12 @@
                 Explore an extensive collection of premium mushroom liquid cultures and slime mold starter kits
             </p>
 
+            <div class="product-search">
+                <input type="search" id="productSearch" autocomplete="off" spellcheck="false"
+                       placeholder="Search species, e.g. oyster or reishi" aria-label="Search species">
+                <button type="button" class="search-clear" id="searchClear" aria-label="Clear search">&#10005;</button>
+            </div>
+
             <div class="filter-buttons">
                 <button class="filter-btn active" onclick="filterProducts('all', event)">All Products</button>
                 <button class="filter-btn" onclick="filterProducts('mushroom', event)">Liquid Cultures</button>
@@ -1646,10 +1721,24 @@
         ];
 
         // RENDER PRODUCTS WITH MULTIPLE IMAGES
+        // SEARCH: current state and matching
+        let currentCategory = 'all';
+        let currentQuery = '';
+
+        function matchesQuery(product) {
+            if (!currentQuery) return true;
+            const label = product.category === 'mushroom'
+                ? 'mushroom liquid culture'
+                : 'slime mold mould';
+            return (product.name + ' ' + product.scientific + ' ' + label)
+                .toLowerCase().includes(currentQuery);
+        }
+
         function renderProducts(filter = 'all') {
             const grid = document.getElementById('productsGrid');
             if (!grid) return;
-            
+
+            currentCategory = filter;
             grid.innerHTML = '';
 
             if (filter === 'all') {
@@ -1660,7 +1749,7 @@
                 ];
 
                 categories.forEach(category => {
-                    const categoryProducts = products.filter(p => p.category === category.filter);
+                    const categoryProducts = products.filter(p => p.category === category.filter && matchesQuery(p));
                     
                     if (categoryProducts.length > 0) {
                         // Add section header
@@ -1678,11 +1767,19 @@
                 });
             } else {
                 // Filtered view - no section separators
-                const filtered = products.filter(p => p.category === filter);
+                const filtered = products.filter(p => p.category === filter && matchesQuery(p));
                 filtered.forEach((product, index) => {
                     const card = createProductCard(product, index);
                     grid.appendChild(card);
                 });
+            }
+
+            // Nothing matched the search
+            if (!grid.children.length) {
+                const empty = document.createElement('p');
+                empty.className = 'no-results';
+                empty.textContent = 'No species match that search.';
+                grid.appendChild(empty);
             }
 
             // Trigger reveal animations
@@ -1692,9 +1789,38 @@
                 });
             }, 100);
         }
-        
+
         // Make renderProducts globally accessible
         window.renderProducts = renderProducts;
+
+        // SEARCH BOX
+        function initProductSearch() {
+            const input = document.getElementById('productSearch');
+            const clear = document.getElementById('searchClear');
+            if (!input) return;
+
+            input.addEventListener('input', function() {
+                currentQuery = input.value.trim().toLowerCase();
+                renderProducts(currentCategory);
+            });
+
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && input.value) {
+                    input.value = '';
+                    currentQuery = '';
+                    renderProducts(currentCategory);
+                }
+            });
+
+            if (clear) {
+                clear.addEventListener('click', function() {
+                    input.value = '';
+                    currentQuery = '';
+                    renderProducts(currentCategory);
+                    input.focus();
+                });
+            }
+        }
 
         // CREATE PRODUCT CARD (extracted for reusability)
         // IMAGE FORMAT FALLBACK
@@ -2189,6 +2315,7 @@ function loadPhoto(img, name, isSmall, onSettled) {
 
             // Initialize all features
             renderProducts();
+            initProductSearch();
             initMyceliumCanvas();
             createSpores();
             revealOnScroll();
